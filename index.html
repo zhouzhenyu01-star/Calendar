@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2027 A6 月历排版工作室</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Caveat:wght@600;700&family=Cinzel+Decorative:wght@700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Ma+Shan+Zheng&family=Patrick+Hand&family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/style.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" id="brandMark">27</div>
+      <div>
+        <h1 id="brandTitle">2027 A6 月历排版</h1>
+        <span class="brand-meta" id="brandMeta">105 × 148 mm · 竖版 A6 · 300 DPI · 丁未羊年</span>
+      </div>
+    </div>
+
+    <div class="year-control" title="输入任意年份（1902–2100）自动适配公历、农历、闰月与二十四节气">
+      <button type="button" class="year-step-btn" id="btnPrevYear" aria-label="上一年" title="上一年">‹</button>
+      <input type="number" id="yearInput" class="year-input" min="1902" max="2100" value="2027" aria-label="年份">
+      <button type="button" class="year-step-btn" id="btnNextYear" aria-label="下一年" title="下一年">›</button>
+    </div>
+
+    <div class="view-switch" role="tablist" aria-label="视图切换">
+      <button type="button" class="view-btn active" data-view="single" id="btnViewSingle">单月精排</button>
+      <button type="button" class="view-btn" data-view="overview" id="btnViewOverview">全年 12 月总览</button>
+    </div>
+
+    <div class="export-actions">
+      <button type="button" class="btn btn-ghost" id="btnExportPng" title="导出当前月份 1240×1748 高清 PNG">导出当月 PNG</button>
+      <button type="button" class="btn btn-ghost" id="btnExportZip" title="打包导出全部 12 个月 PNG">12 月 ZIP</button>
+      <button type="button" class="btn btn-primary" id="btnExportPdfA6" title="导出 12 页 1:1 A6 尺寸 PDF（105×148mm）">导出 A6 PDF</button>
+      <button type="button" class="btn btn-accent" id="btnExportPdfA4" title="导出 3 页 A4 四拼裁剪版 PDF（带虚线裁切参考）">A4 四拼 PDF</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 中央画布区 -->
+    <section class="stage">
+      <!-- 单月精排视图 -->
+      <div class="single-view" id="singleView">
+        <div class="month-nav">
+          <button type="button" class="icon-btn" id="btnPrevMonth" aria-label="上一个月" title="上一个月 (←)">‹</button>
+          <div class="month-pills" id="monthPills"></div>
+          <button type="button" class="icon-btn" id="btnNextMonth" aria-label="下一个月" title="下一个月 (→)">›</button>
+        </div>
+
+        <div class="canvas-desk">
+          <div class="a6-frame" id="a6Frame">
+            <canvas id="previewCanvas" width="1240" height="1748"></canvas>
+            <div class="canvas-overlay" id="canvasOverlay">
+              <!-- 配图区交互覆盖层 -->
+              <div class="img-hotspot" id="imgHotspot">
+                <div class="img-drop-badge" id="imgDropBadge">点击或拖入替换配图</div>
+                <div class="img-hover-bar" id="imgHoverBar">
+                  <button type="button" id="ovReplaceBtn" title="更换图片">换图</button>
+                  <button type="button" id="ovZoomOutBtn" title="缩小">−</button>
+                  <button type="button" id="ovZoomInBtn" title="放大">+</button>
+                  <button type="button" id="ovResetBtn" title="居中重置">居中</button>
+                  <button type="button" id="ovClearBtn" title="恢复默认季节插画">恢复</button>
+                </div>
+              </div>
+              <!-- 日期热区 -->
+              <div class="cells-layer" id="cellsLayer"></div>
+            </div>
+          </div>
+          <div class="stage-hint" id="stageHint">
+            提示：拖动配图可调整构图，滚轮可缩放；点击任意日期可快速添加生日或纪念日；按 ← / → 切换月份
+          </div>
+        </div>
+      </div>
+
+      <!-- 全年 12 月总览视图 -->
+      <div class="overview-view hidden" id="overviewView">
+        <div class="overview-toolbar">
+          <span class="overview-tip">点击任意月份进入精排，或直接将图片拖到对应月卡上替换配图</span>
+          <button type="button" class="btn btn-primary" id="btnBatchUploadOverview">一键批量导入多张图片</button>
+        </div>
+        <div class="overview-grid" id="overviewGrid"></div>
+      </div>
+    </section>
+
+    <!-- 右侧属性面板 -->
+    <aside class="sidebar">
+      <nav class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="image">配图</button>
+        <button type="button" class="tab-btn" data-tab="events">纪念日</button>
+        <button type="button" class="tab-btn" data-tab="style">样式</button>
+      </nav>
+
+      <div class="tab-panels">
+        <!-- 配图 Tab -->
+        <div class="tab-panel active" id="panelImage">
+          <div class="panel-group hidden" id="coverControlsGroup">
+            <div class="group-title">
+              <span>封面艺术字</span>
+              <span class="tag-subtle">封面专属</span>
+            </div>
+            <label class="field-label"><span>封面版式</span></label>
+            <div class="seg-group" id="coverLayoutGroup">
+              <button type="button" class="seg-btn active" data-coverlayout="split">图文分栏</button>
+              <button type="button" class="seg-btn" data-coverlayout="fullbleed">满版海报</button>
+            </div>
+
+            <label class="field-label mt-12"><span>2027 艺术字风格</span></label>
+            <div class="seg-group grid-2" id="coverStyleGroup">
+              <button type="button" class="seg-btn active" data-coverstyle="editorial_serif">画展典雅</button>
+              <button type="button" class="seg-btn" data-coverstyle="stacked_poster">叠字海报</button>
+              <button type="button" class="seg-btn" data-coverstyle="deco_gold">星夜金箔</button>
+              <button type="button" class="seg-btn" data-coverstyle="hand_brush">手写星尘</button>
+            </div>
+
+            <label class="field-label mt-12" for="coverYearInput">主标题年份</label>
+            <input type="text" id="coverYearInput" class="input-ctrl" maxlength="8" value="2027">
+
+            <label class="field-label mt-8" for="coverSubtitleInput">副标题</label>
+            <input type="text" id="coverSubtitleInput" class="input-ctrl" maxlength="24" placeholder="VINCENT · 丁未羊年">
+
+            <label class="field-label mt-8" for="coverColophonInput">底部落款</label>
+            <input type="text" id="coverColophonInput" class="input-ctrl" maxlength="28" placeholder="JAN — DEC · 2027">
+
+            <div class="cover-accent-row mt-12">
+              <label class="field-label" style="margin:0;"><span>强调色</span></label>
+              <div class="btn-row" style="align-items:center;">
+                <input type="color" id="pickCoverAccent" class="swatch-picker" value="#4a7ba7" title="自定义艺术字强调色">
+                <button type="button" class="btn btn-ghost" id="btnResetCoverAccent" style="padding:4px 9px;font-size:11.5px;">跟随主题</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">
+              <span id="imgPanelMonthTitle">3 月配图</span>
+              <span class="tag-subtle" id="imgStatusTag">默认插画</span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary flex-1" id="btnUploadSingle">上传本月图片</button>
+              <button type="button" class="btn btn-ghost" id="btnRestorePlaceholder">恢复默认画</button>
+            </div>
+            <button type="button" class="btn btn-soft full-w mt-8" id="btnBatchUpload">批量导入图片（按顺序填入 1–12 月）</button>
+            <p class="helper-text">图片自动保存在本地浏览器数据库（IndexedDB），刷新页面不会丢失，且完全离线处理不上传网络。</p>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">裁剪与构图</div>
+            <label class="field-label">
+              <span>缩放比例</span>
+              <span class="value-badge" id="zoomValueText">100%</span>
+            </label>
+            <input type="range" id="zoomSlider" min="100" max="300" step="1" value="100" class="range-input">
+            <div class="btn-row mt-8">
+              <button type="button" class="btn btn-ghost flex-1" id="btnCenterCrop">居中重置位置</button>
+            </div>
+            <p class="helper-text">也可直接在左侧画布的配图框内按住拖拽移动，或滚动鼠标滚轮缩放。</p>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">页面方向与画框</div>
+            <label class="field-label"><span>页面方向</span></label>
+            <div class="seg-group" id="orientationGroup">
+              <button type="button" class="seg-btn active" data-orientation="portrait">竖版（上图下历）</button>
+              <button type="button" class="seg-btn" data-orientation="landscape">横版（左画右历）</button>
+            </div>
+
+            <label class="field-label mt-12"><span>画框比例</span></label>
+            <div class="seg-group wrap-grid" id="ratioGroup">
+              <button type="button" class="seg-btn" data-ratio="auto">自动适配</button>
+              <button type="button" class="seg-btn" data-ratio="4:5">竖画 4:5</button>
+              <button type="button" class="seg-btn" data-ratio="1:1">方画 1:1</button>
+              <button type="button" class="seg-btn" data-ratio="4:3">横画 4:3</button>
+              <button type="button" class="seg-btn active" data-ratio="ref">参考 3:2</button>
+            </div>
+
+            <label class="field-label mt-12"><span>图片填充方式</span></label>
+            <div class="seg-group" id="fitGroup">
+              <button type="button" class="seg-btn active" data-fit="cover">铺满裁切</button>
+              <button type="button" class="seg-btn" data-fit="contain">完整不裁切</button>
+            </div>
+
+            <label class="field-label mt-12"><span>图片圆角</span></label>
+            <div class="seg-group" id="radiusGroup">
+              <button type="button" class="seg-btn active" data-radius="0">直角</button>
+              <button type="button" class="seg-btn" data-radius="12">微圆角</button>
+              <button type="button" class="seg-btn" data-radius="24">圆角</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 纪念日 Tab -->
+        <div class="tab-panel" id="panelEvents">
+          <div class="panel-group">
+            <div class="group-title">添加生日 / 纪念日</div>
+            <label class="field-label"><span>历法类型</span></label>
+            <div class="seg-group" id="evCalTypeGroup">
+              <button type="button" class="seg-btn active" data-evcal="solar">公历（新历）</button>
+              <button type="button" class="seg-btn" data-evcal="lunar">农历（阴历）</button>
+            </div>
+            <div class="form-row-2 mt-8">
+              <div>
+                <label class="field-label" for="evMonth" id="evMonthLabel">月份</label>
+                <select id="evMonth" class="input-ctrl"></select>
+              </div>
+              <div>
+                <label class="field-label" for="evDay" id="evDayLabel">日期</label>
+                <select id="evDay" class="input-ctrl"></select>
+              </div>
+            </div>
+            <div class="lunar-preview hidden" id="evLunarPreview"></div>
+            <label class="field-label mt-8" for="evLabel">显示文字（建议 2–4 字）</label>
+            <input type="text" id="evLabel" class="input-ctrl" maxlength="6" placeholder="例如：妈妈生日、纪念日">
+
+            <label class="field-label mt-8">标注颜色</label>
+            <div class="color-swatches" id="evColorSwatches"></div>
+
+            <button type="button" class="btn btn-primary full-w mt-12" id="btnAddEvent">添加到月历</button>
+            <p class="helper-text">也可以在左侧月历中直接点击任意日期快速填写。</p>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">高亮样式</div>
+            <div class="seg-group" id="eventStyleGroup">
+              <button type="button" class="seg-btn active" data-evstyle="ring">手绘圆圈</button>
+              <button type="button" class="seg-btn" data-evstyle="dot">彩字小点</button>
+              <button type="button" class="seg-btn" data-evstyle="pill">柔色底纹</button>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">
+              <span>已添加列表</span>
+              <span class="value-badge" id="evCountBadge">0 条</span>
+            </div>
+            <div class="event-list" id="eventList"></div>
+          </div>
+        </div>
+
+        <!-- 样式 Tab -->
+        <div class="tab-panel" id="panelStyle">
+          <div class="panel-group">
+            <div class="group-title">主题配色</div>
+            <div class="theme-grid" id="themeGrid"></div>
+
+            <div class="color-pickers mt-12">
+              <label class="picker-item">
+                <span>周末蓝字</span>
+                <input type="color" id="pickWeekend">
+              </label>
+              <label class="picker-item">
+                <span>日期墨色</span>
+                <input type="color" id="pickText">
+              </label>
+              <label class="picker-item">
+                <span>纸张底色</span>
+                <input type="color" id="pickPaper">
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">字体风格</div>
+            <div class="font-list" id="fontList"></div>
+            <div class="mt-8">
+              <button type="button" class="btn btn-soft full-w" id="btnUploadFont">导入本地字体 (.ttf / .otf / .woff2)</button>
+              <p class="helper-text" id="customFontHint">联网时自动加载 Google 手写体；离线时自动回退至系统手写/圆体/楷体。</p>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">版式与内容</div>
+            <label class="field-label" for="titleFormatSelect">月份标题格式</label>
+            <select id="titleFormatSelect" class="input-ctrl">
+              <option value="month_slash">March / 03（参考图样式）</option>
+              <option value="year_month" id="optTitleYearMonth">2027 · March / 03</option>
+              <option value="month_year" id="optTitleMonthYear">March 2027</option>
+            </select>
+
+            <label class="field-label mt-12">每周起始</label>
+            <div class="seg-group" id="weekStartGroup">
+              <button type="button" class="seg-btn active" data-weekstart="mon">周一开始（推荐）</button>
+              <button type="button" class="seg-btn" data-weekstart="sun">周日开始</button>
+            </div>
+
+            <div class="toggle-list mt-12">
+              <label class="toggle-item">
+                <input type="checkbox" id="chkSolarTerms" checked>
+                <span>显示二十四节气（如 惊蛰、夏至）</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkTraditional" checked>
+                <span>显示传统节日（春节、元宵、端午等）</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkSolarFestivals" checked>
+                <span>显示公历节日（元旦、妇女节、国庆等）</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkIncludeCover" checked>
+                <span>导出 PDF / ZIP 时包含封面页</span>
+              </label>
+              <label class="toggle-item">
+                <input type="checkbox" id="chkCropMarks">
+                <span>导出时保留 A6 角落裁切线</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-group">
+            <div class="group-title">备份与重置</div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-ghost flex-1" id="btnExportCfg">备份配置</button>
+              <button type="button" class="btn btn-ghost flex-1" id="btnImportCfg">导入配置</button>
+            </div>
+            <button type="button" class="btn btn-danger-soft full-w mt-8" id="btnResetAll">清空所有自定义并恢复默认</button>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 隐藏文件选择器 -->
+  <input type="file" id="fileSingleInput" accept="image/*" hidden>
+  <input type="file" id="fileBatchInput" accept="image/*" multiple hidden>
+  <input type="file" id="fileFontInput" accept=".ttf,.otf,.woff,.woff2" hidden>
+  <input type="file" id="fileCfgInput" accept="application/json,.json" hidden>
+
+  <!-- 导出进度/提示浮层 -->
+  <div class="toast hidden" id="toastBox" role="status" aria-live="polite">
+    <div class="toast-spinner" id="toastSpinner"></div>
+    <span id="toastText">正在处理...</span>
+  </div>
+
+  <!-- 日期悬浮 Tooltip -->
+  <div class="cell-tooltip hidden" id="cellTooltip"></div>
+
+  <!-- 按顺序加载经典脚本（兼容 file:// 双击直接打开） -->
+  <script src="js/calendar2027.js"></script>
+  <script src="js/placeholders.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

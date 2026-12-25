@@ -1,0 +1,12 @@
+# Exclude personal/copyrighted artwork folders
+2027梵高精选12月/
+*.zip
+*.pdf
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+*.log
+*.tmp
